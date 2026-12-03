@@ -189,12 +189,14 @@ async function rename(name: string) {
 }
 ```
 
-`setData` updates subscribed hooks immediately. Only cached data changes:
-freshness, errors, and fetching state are preserved. A new entry remains stale
-and fetches normally when a query mounts. Pending requests continue normally,
-and successful server responses overwrite local data. Failed requests report
-errors while retaining cached data. Other cache keys are unchanged; invalidate
-related queries separately when needed. The setter sends no request.
+`setData` updates subscribed hooks immediately, marks the entry fresh, and
+clears any existing error for that key. Preloaded or seeded entries (including
+`undefined`) do not trigger a fetch when a query mounts until they are
+invalidated or explicitly refetched. Pending in-flight requests continue
+normally (preserving `fetching` state), and successful server responses
+overwrite local data. Failed requests report errors while retaining cached data.
+Other cache keys are unchanged; invalidate related queries separately when
+needed. The setter sends no request.
 
 Any value, including `null` and `undefined`, can be stored. Functional updaters
 are not supported: passing a function stores that function as data without

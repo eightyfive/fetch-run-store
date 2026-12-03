@@ -170,7 +170,7 @@ test("setData notifies subscribers and lets the in-flight server response win", 
   expect(result.current.data).toEqual({ count: 2 });
   const after = store.getState().namespaces["query-test"];
   expect(after.errors).toBe(before.errors);
-  expect(after.fresh).toBe(before.fresh);
+  expect(after.fresh["users/a%2Fb"]).toBe(true);
   expect(after.fetching).toBe(before.fetching);
   expect(after.revision).toBe(before.revision);
   expect(execute).toHaveBeenCalledTimes(1);
@@ -179,21 +179,26 @@ test("setData notifies subscribers and lets the in-flight server response win", 
   expect(result.current.isFetching).toBe(false);
 });
 
-test("setData preserves errors and stale state", async () => {
+test("setData clears existing errors and marks the entry fresh without fetching", async () => {
   const error = new Error("offline");
   const execute = jest.fn(async (): Promise<{ name: string }> => { throw error; });
   const useQuery = createQuery("query-test", "users", execute);
-  const { result } = renderHook(() => useQuery());
-  await waitFor(() => expect(result.current.error).toBe(error));
+  const first = renderHook(() => useQuery());
+  await waitFor(() => expect(first.result.current.error).toBe(error));
   const before = store.getState().namespaces["query-test"];
   act(() => apiStore.setData("users", { name: "local" }));
-  expect(result.current.data).toEqual({ name: "local" });
-  expect(result.current.error).toBe(error);
+  expect(first.result.current.data).toEqual({ name: "local" });
+  expect(first.result.current.error).toBeNull();
   const after = store.getState().namespaces["query-test"];
-  expect(after.fresh).toBe(before.fresh);
-  expect(after.errors).toBe(before.errors);
+  expect(after.fresh.users).toBe(true);
+  expect(after.errors.users).toBeNull();
   expect(after.fetching).toBe(before.fetching);
   expect(after.revision).toBe(before.revision);
+  expect(execute).toHaveBeenCalledTimes(1);
+  first.unmount();
+  const second = renderHook(() => useQuery());
+  expect(second.result.current.data).toEqual({ name: "local" });
+  expect(second.result.current.error).toBeNull();
   expect(execute).toHaveBeenCalledTimes(1);
 });
 
@@ -250,18 +255,76 @@ test("setData targets encoded resource IDs and shares the empty-search key", asy
   expect(queries.result.current.search.data).toEqual([{ name: "local" }]);
 });
 
-test("a seeded entry remains stale and fetches when a query mounts", async () => {
+test("a seeded entry stays fresh on mount until invalidated or refetched", async () => {
   apiStore.setData("seeded", { name: "local" });
-  let resolve!: (value: { name: string }) => void;
-  const request = new Promise<{ name: string }>((res) => { resolve = res; });
-  const execute = jest.fn(() => request);
+  const execute = jest
+    .fn<Promise<{ name: string }>, [string]>()
+    .mockResolvedValueOnce({ name: "refetched" })
+    .mockResolvedValueOnce({ name: "invalidated" });
   const useQuery = apiStore.createQuery("seeded", execute);
-  const { result } = renderHook(() => useQuery());
-  expect(result.current.data).toEqual({ name: "local" });
-  expect(result.current.isFetching).toBe(true);
+  const first = renderHook(() => useQuery());
+  expect(first.result.current.data).toEqual({ name: "local" });
+  expect(first.result.current.isFetching).toBe(false);
+  expect(first.result.current.isLoading).toBe(false);
+  expect(first.result.current.error).toBeNull();
+  expect(execute).not.toHaveBeenCalled();
+
+  first.unmount();
+  const second = renderHook(() => useQuery());
+  expect(second.result.current.data).toEqual({ name: "local" });
+  expect(second.result.current.isFetching).toBe(false);
+  expect(execute).not.toHaveBeenCalled();
+
+  await act(async () => {
+    await second.result.current.refetch();
+  });
+  expect(second.result.current.data).toEqual({ name: "refetched" });
   expect(execute).toHaveBeenCalledTimes(1);
-  await act(async () => { resolve({ name: "server" }); await request; });
-  expect(result.current.data).toEqual({ name: "server" });
+
+  act(() => apiStore.invalidate("seeded"));
+  await waitFor(() =>
+    expect(second.result.current.data).toEqual({ name: "invalidated" }),
+  );
+  expect(execute).toHaveBeenCalledTimes(2);
+});
+
+test("setData(key, undefined) marks the entry fresh until invalidated or refetched", async () => {
+  apiStore.setData("seeded-empty", undefined);
+  const execute = jest.fn(async () => ({ name: "server" }));
+  const useQuery = apiStore.createQuery("seeded-empty", execute);
+  const first = renderHook(() => useQuery());
+  expect(first.result.current.data).toBeUndefined();
+  expect(first.result.current.error).toBeNull();
+  expect(first.result.current.isFetching).toBe(false);
+  expect(first.result.current.isLoading).toBe(false);
+  expect(execute).not.toHaveBeenCalled();
+
+  first.unmount();
+  const second = renderHook(() => useQuery());
+  expect(second.result.current.data).toBeUndefined();
+  expect(execute).not.toHaveBeenCalled();
+
+  act(() => second.result.current.invalidate());
+  await waitFor(() =>
+    expect(second.result.current.data).toEqual({ name: "server" }),
+  );
+  expect(execute).toHaveBeenCalledTimes(1);
+});
+
+test("setData marks a previously invalidated entry fresh again before mount", async () => {
+  const execute = jest.fn(async () => ({ name: "server" }));
+  const useQuery = apiStore.createQuery("reseeded", execute);
+  const first = renderHook(() => useQuery());
+  await waitFor(() => expect(first.result.current.data).toEqual({ name: "server" }));
+  first.unmount();
+
+  apiStore.invalidate("reseeded");
+  apiStore.setData("reseeded", { name: "fresh-local" });
+
+  const second = renderHook(() => useQuery());
+  expect(second.result.current.data).toEqual({ name: "fresh-local" });
+  expect(second.result.current.isFetching).toBe(false);
+  expect(execute).toHaveBeenCalledTimes(1);
 });
 
 test.each(["custom", "read", "list", "search"] as const)(

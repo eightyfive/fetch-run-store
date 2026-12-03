@@ -124,7 +124,7 @@ test.each(["resolve", "reject"] as const)(
     expect(optimistic.fetching.users).toBe(true);
     expect(optimistic.fetching).toBe(before.fetching);
     expect(optimistic.errors).toBe(before.errors);
-    expect(optimistic.fresh).toBe(before.fresh);
+    expect(optimistic.fresh.users).toBe(true);
     expect(optimistic.revision).toBe(before.revision);
     expect(executeQuery("store-test", "users", run)).toBe(flight);
     expect(run).toHaveBeenCalledTimes(1);

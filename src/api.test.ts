@@ -65,7 +65,7 @@ test("setData creates a missing namespace and notifies subscribers", () => {
       data: { "users/42": { id: 42 } },
       errors: {},
       fetching: {},
-      fresh: {},
+      fresh: { "users/42": true },
       revision: {},
     });
   } finally {
@@ -75,12 +75,13 @@ test("setData creates a missing namespace and notifies subscribers", () => {
 });
 
 test.each([42, "text", false, null, undefined, [1, 2], { id: 1 }])(
-  "setData stores the direct value %p at a missing key",
+  "setData stores the direct value %p at a missing key and marks it fresh",
   (value) => {
     apiStore.setData("new-key", value);
-    const data = store.getState().namespaces[baseUrl].data;
-    expect(Object.prototype.hasOwnProperty.call(data, "new-key")).toBe(true);
-    expect(data["new-key"]).toBe(value);
+    const namespace = store.getState().namespaces[baseUrl];
+    expect(Object.prototype.hasOwnProperty.call(namespace.data, "new-key")).toBe(true);
+    expect(namespace.data["new-key"]).toBe(value);
+    expect(namespace.fresh["new-key"]).toBe(true);
   },
 );
 

@@ -168,6 +168,14 @@ export function setQueryData(
 ): void {
   store.setState((state) => {
     const namespace = state.namespaces[ns] ?? { ...initialNamespace };
+    const errors =
+      namespace.errors[id] != null
+        ? { ...namespace.errors, [id]: null }
+        : namespace.errors;
+    const fresh =
+      namespace.fresh[id] === true
+        ? namespace.fresh
+        : { ...namespace.fresh, [id]: true };
 
     return {
       namespaces: {
@@ -175,6 +183,8 @@ export function setQueryData(
         [ns]: {
           ...namespace,
           data: { ...namespace.data, [id]: data },
+          errors,
+          fresh,
         },
       },
     };

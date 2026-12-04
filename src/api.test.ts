@@ -67,6 +67,7 @@ test("setData creates a missing namespace and notifies subscribers", () => {
       fetching: {},
       fresh: { "users/42": true },
       revision: {},
+      version: 0,
     });
   } finally {
     unsubscribe();
@@ -91,4 +92,30 @@ test("setData stores functions as values without invoking them", () => {
   apiStore.setData("users", value);
   expect(value).not.toHaveBeenCalled();
   expect(store.getState().namespaces[baseUrl].data.users).toBe(value);
+});
+
+test("getData reads cached entries and returns undefined when missing or reset", () => {
+  expect(apiStore.getData("missing")).toBeUndefined();
+  apiStore.setData("users/42", { id: 42 });
+  expect(apiStore.getData("users/42")).toEqual({ id: 42 });
+  apiStore.resetAll();
+  expect(apiStore.getData("users/42")).toBeUndefined();
+});
+
+test.each(["users/", "/", "organizations/:organizationId/users/"])(
+  "route rejects trailing slash: %s",
+  (invalidRoute) => {
+    expect(() => apiStore.route(invalidRoute)).toThrow(/trailing slash/i);
+  },
+);
+
+test.each([":id", "users/:id", "organizations/:id/users", "users/:id/"])(
+  "route rejects reserved :id parameter: %s",
+  (invalidRoute) => {
+    expect(() => apiStore.route(invalidRoute)).toThrow();
+  },
+);
+
+test("route allows parameter names that merely start with id", () => {
+  expect(() => apiStore.route("users/:id2/links/:userId")).not.toThrow();
 });

@@ -17,12 +17,10 @@ React 18 or 19 and fetch-run 3 are peer dependencies. Use a modern browser
 bundler and a runtime with Fetch and URLSearchParams. TypeScript declarations
 are included; no separate types package is needed for fetch-run-store.
 
-The planned first release is 0.1.0: the API may evolve before 1.0.0. See
-[the changelog](CHANGELOG.md).
+The API may evolve before 1.0.0. See [the changelog](CHANGELOG.md).
 
 Maintainers release with `npm run release` (local `np`, requiring Node 22+ and
-npm 10+). The package stays at 0.0.0 until `np` prompts for the first version;
-select 0.1.0 when publishing from `main`.
+npm 10+).
 
 ## Usage
 
@@ -133,7 +131,9 @@ reset them; mutations do not invalidate queries automatically.
 
 `read()`, `update()`, and `delete()` hooks share the same arguments:
 `(id, routeParams?)`. Parent route parameters are required when the collection
-route declares them. All three target the individual resource at `resource/:id`:
+route declares them. All three target the individual resource at `resource/:id`.
+Because `:id` is reserved for that resource ID, `route()` rejects routes that
+already contain `:id` or end with a trailing slash (`/`).
 
 ```ts
 const userFactory = apiStore.route("organizations/:organizationId/users");
@@ -147,6 +147,8 @@ useUpdateUser(42, { organizationId: "acme" });
 useDeleteUser(42, { organizationId: "acme" });
 ```
 
+`apiStore.getData(key: string): unknown` reads the current cached value for one
+exact cache key in the API's namespace (returning `undefined` if missing), and
 `apiStore.setData(key: string, data: unknown): void` writes a direct value to
 one exact cache key in the API's namespace, creating the entry if it is missing.
 Use the resolved route, including encoded route parameters, resource ID, and

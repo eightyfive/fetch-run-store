@@ -392,3 +392,61 @@ test("empty query responses bypass the transformer and stay fresh", async () => 
   expect(execute).toHaveBeenCalledTimes(1);
   expect(transform).not.toHaveBeenCalled();
 });
+
+test("isLoading stays false during a refetch when cached data is falsy", async () => {
+  let resolveRefetch!: (value: unknown) => void;
+  const refetchPromise = new Promise((resolve) => {
+    resolveRefetch = resolve;
+  });
+  const execute = jest
+    .fn()
+    .mockResolvedValueOnce(null)
+    .mockReturnValueOnce(refetchPromise);
+  const useQuery = apiStore.createQuery("falsy", execute as () => Promise<object>);
+  const { result } = renderHook(() => useQuery());
+  await waitFor(() => expect(result.current.isFetching).toBe(false));
+  expect(result.current.data).toBeNull();
+  expect(result.current.isLoading).toBe(false);
+
+  act(() => apiStore.invalidate("falsy"));
+  await waitFor(() => expect(result.current.isFetching).toBe(true));
+  expect(result.current.isLoading).toBe(false);
+
+  await act(async () => {
+    resolveRefetch(0);
+    await refetchPromise;
+  });
+  expect(result.current.data).toBe(0);
+  expect(result.current.isLoading).toBe(false);
+});
+
+test("useRead prefers explicit id over an extra id property on routeParams", async () => {
+  const execute = jest.fn(async (url: string) => ({ url }));
+  const useRead = createReadQuery(
+    "query-test",
+    "organizations/:organizationId/users",
+    execute,
+  );
+  const extraParams = { organizationId: "acme", id: 999 } as {
+    organizationId: string;
+  };
+  const { result } = renderHook(() => useRead(42, extraParams));
+  await waitFor(() =>
+    expect(result.current.data).toEqual({
+      url: "organizations/acme/users/42",
+    }),
+  );
+  expect(execute).toHaveBeenCalledWith("organizations/acme/users/42");
+});
+
+test("setData with a new Date instance updates subscribed hooks", async () => {
+  const firstDate = new Date("2026-01-01T00:00:00.000Z");
+  const secondDate = new Date("2026-02-01T00:00:00.000Z");
+  apiStore.setData("clock", firstDate);
+  const useClock = apiStore.createQuery("clock", async () => firstDate);
+  const { result } = renderHook(() => useClock());
+  expect(result.current.data).toBe(firstDate);
+
+  act(() => apiStore.setData("clock", secondDate));
+  expect(result.current.data).toBe(secondDate);
+});

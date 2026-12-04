@@ -146,3 +146,19 @@ test.each(["resolve", "reject"] as const)(
     expect(state.fetching.users).toBe(false);
   },
 );
+
+test("resetQueries clears revision keys and increments namespace version", async () => {
+  await executeQuery("store-test", "users/42", async () => ({ id: 42 }));
+  invalidateQuery("store-test", "users/42");
+  const versionBefore = store.getState().namespaces["store-test"].version;
+  expect(store.getState().namespaces["store-test"].revision).toEqual({
+    "users/42": 1,
+  });
+
+  resetQueries("store-test");
+
+  const state = store.getState().namespaces["store-test"];
+  expect(state.data).toEqual({});
+  expect(state.revision).toEqual({});
+  expect(state.version).toBe(versionBefore + 1);
+});

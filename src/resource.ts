@@ -4,6 +4,7 @@ import {
   ResourceId,
   IdWithOptionalRouteParams,
 } from "./types";
+import { assertValidResourceRoute } from "./utils";
 
 //
 // CRUDL
@@ -20,6 +21,7 @@ export function createReadQuery<
   execute: (url: string) => Promise<Res | undefined>,
   transform?: (response: Res) => Data,
 ) {
+  assertValidResourceRoute(route);
   type _RouteWithId = `${R}/:id`;
   type _AllParams = ExtractRouteParams<_RouteWithId>;
   type _RouteParams = Omit<_AllParams, "id">;
@@ -37,7 +39,7 @@ export function createReadQuery<
     id: ResourceId,
     routeParams: _RouteParams = {} as _RouteParams,
   ) => {
-    return useQuery({ id, ...routeParams } as _AllParams);
+    return useQuery({ ...routeParams, id } as _AllParams);
   };
 
   return useReadQuery as IdWithOptionalRouteParams<_RouteParams, Query<Data>>;

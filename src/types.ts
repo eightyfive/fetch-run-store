@@ -13,6 +13,10 @@ export type WithOptionalRouteParams<P, R> = [keyof P] extends [never]
   ? (routeParams?: P, searchParams?: URLSearchParams) => R
   : (routeParams: P, searchParams?: URLSearchParams) => R;
 
+export type WithOptionalRouteParamsOnly<P, R> = [keyof P] extends [never]
+  ? (routeParams?: P) => R
+  : (routeParams: P) => R;
+
 export type IdWithOptionalRouteParams<P, Result> = [keyof P] extends [never]
   ? (id: ResourceId, routeParams?: P) => Result
   : (id: ResourceId, routeParams: P) => Result;

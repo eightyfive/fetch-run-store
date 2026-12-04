@@ -2,11 +2,11 @@ import { useCallback, useState } from "react";
 import {
   ExtractRouteParams,
   ResourceId,
-  WithOptionalRouteParams,
+  WithOptionalRouteParamsOnly,
   IdWithOptionalRouteParams,
   TransformedResponse,
 } from "./types";
-import { buildRoute, transformResponse } from "./utils";
+import { assertValidResourceRoute, buildRoute, transformResponse } from "./utils";
 
 export type MutationResult<T> =
   | { ok: true; data: T }
@@ -66,7 +66,7 @@ export function createMutation<
     return [mutate, pendingCount > 0, error] as const;
   };
 
-  type UseMutationFn = WithOptionalRouteParams<
+  type UseMutationFn = WithOptionalRouteParamsOnly<
     _RouteParams,
     Mutation<Req, TransformedResponse<Res, Data>>
   >;
@@ -97,6 +97,7 @@ export function createUpdateMutation<
   execute: (url: string, data: Req) => Promise<Res>,
   transform?: (response: Exclude<Res, void>) => Data,
 ) {
+  assertValidResourceRoute(route);
   type AllParams = ExtractRouteParams<`${R}/:id`>;
   type ParentParams = Omit<AllParams, "id">;
   const fullRoute = `${route}/:id` as `${R}/:id`;
@@ -125,6 +126,7 @@ export function createDeleteMutation<
   execute: (url: string) => Promise<Res>,
   transform?: (response: Exclude<Res, void>) => Data,
 ) {
+  assertValidResourceRoute(route);
   type AllParams = ExtractRouteParams<`${R}/:id`>;
   type ParentParams = Omit<AllParams, "id">;
   const useMutation = createMutation<`${R}/:id`, void, Res, Data>(

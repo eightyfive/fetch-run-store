@@ -12,11 +12,13 @@ import {
   createSearchQuery,
 } from "./resource";
 import {
+  getQueryData,
   invalidateQueries as invalidateQueriesForNamespace,
   invalidateQuery as invalidateQueryForNamespace,
   resetQueries as resetQueriesForNamespace,
   setQueryData,
 } from "./store";
+import { assertValidResourceRoute } from "./utils";
 
 export function createApiStore(api: Api) {
   const ns = api.baseUrl;
@@ -32,6 +34,8 @@ export function createApiStore(api: Api) {
 
     createMutation,
 
+    getData: (key: string): unknown => getQueryData(ns, key),
+
     setData: (key: string, data: unknown): void => setQueryData(ns, key, data),
 
     invalidate: (id: string) => invalidateQueryForNamespace(ns, id),
@@ -41,9 +45,11 @@ export function createApiStore(api: Api) {
     resetAll: () => resetQueriesForNamespace(ns),
 
     route<R extends string>(route: R) {
+      assertValidResourceRoute(route);
+
       function create<
-        Req extends object | void,
-        Res extends object | void,
+        Req extends object | void = void,
+        Res extends object | void = void,
         Data = Res,
       >(transform?: (response: Exclude<Res, void>) => Data) {
         return createCreateMutation<R, Req, Res, Data>(
@@ -65,8 +71,8 @@ export function createApiStore(api: Api) {
       }
 
       function update<
-        Req extends object | void,
-        Res extends object | void,
+        Req extends object | void = void,
+        Res extends object | void = void,
         Data = Res,
       >(transform?: (response: Exclude<Res, void>) => Data) {
         return createUpdateMutation<R, Req, Res, Data>(
@@ -125,3 +131,5 @@ export function createApiStore(api: Api) {
     },
   };
 }
+
+export type ApiStore = ReturnType<typeof createApiStore>;

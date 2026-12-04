@@ -30,16 +30,20 @@ export function createQuery<R extends string, Res extends object, Data = Res>(
     const queryId = search ? `${routeId}?${search}` : routeId;
 
     // State
-    const data = useApiStore(ns, (s) => s.data[queryId] as Data | undefined);
-    const { error, isFetching, isFresh, revision } = useApiStore(ns, (s) => ({
-      error: s.errors[queryId] ?? null,
-      isFetching: s.fetching[queryId] === true,
-      isFresh: s.fresh[queryId] === true,
-      revision: s.revision[queryId] ?? 0,
-    }));
+    const { data, error, isFetching, isFresh, revision, version } = useApiStore(
+      ns,
+      (s) => ({
+        data: s.data[queryId] as Data | undefined,
+        error: s.errors[queryId] ?? null,
+        isFetching: s.fetching[queryId] === true,
+        isFresh: s.fresh[queryId] === true,
+        revision: s.revision[queryId] ?? 0,
+        version: s.version,
+      }),
+    );
 
     // Computed
-    const isLoading = !data && isFetching;
+    const isLoading = data === undefined && isFetching;
 
     // Methods
     const invalidate = useCallback(() => {
@@ -57,7 +61,7 @@ export function createQuery<R extends string, Res extends object, Data = Res>(
       if (!error && !isFresh) {
         void refetch().catch(() => undefined);
       }
-    }, [error, isFresh, revision, refetch]);
+    }, [error, isFresh, revision, version, refetch]);
 
     // Public
     return {

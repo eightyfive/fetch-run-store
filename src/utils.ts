@@ -1,5 +1,16 @@
 import { RouteParams, TransformedResponse } from "./types";
 
+export function assertValidResourceRoute(route: string): void {
+  if (route.endsWith("/")) {
+    throw new Error(`Invalid route "${route}": trailing slash is not allowed`);
+  }
+  if (/(?:^|\/):id(?:\/|$)/.test(route)) {
+    throw new Error(
+      `Invalid route "${route}": ":id" is a reserved route parameter`,
+    );
+  }
+}
+
 export function buildRoute(route: string, routeParams: RouteParams) {
   return route.replace(/:([^/]+)/g, (placeholder, name: string) =>
     Object.prototype.hasOwnProperty.call(routeParams, name)

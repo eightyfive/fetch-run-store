@@ -1,7 +1,25 @@
 import { Api } from "fetch-run";
-import { createApiStore, MutationResult } from "../../src";
+import {
+  ApiStore,
+  createApiStore,
+  ExtractRouteParams,
+  Mutation,
+  MutationResult,
+  Query,
+  ResourceId,
+  RouteParams,
+} from "../../src";
 import { createQuery } from "../../src/query";
 import { createMutation } from "../../src/mutation";
+
+type _AssertPublicTypes = [
+  ApiStore,
+  Query<User>,
+  Mutation<void, User>,
+  ResourceId,
+  RouteParams,
+  ExtractRouteParams<"users/:userId">,
+];
 
 type User = { id: number; name: string };
 
@@ -36,6 +54,8 @@ const useCreateUser = api
 useCreateUser({ organizationId: "acme" });
 // @ts-expect-error mutation routes require their route parameters
 useCreateUser();
+// @ts-expect-error create mutations do not accept search parameters
+useCreateUser({ organizationId: "acme" }, new URLSearchParams({ page: "1" }));
 
 const useSearch = api
   .route("organizations/:organizationId/users")
@@ -77,6 +97,7 @@ useDelete();
 api.route("users").create<{ name: string }, { name: string }>()();
 api.route("users").update<{ name: string }, void>()(42);
 const writeResult: void = api.setData("users/42", { id: 42, name: "Ada" });
+const readResult: unknown = api.getData("users/42");
 api.setData("count", 42);
 api.setData("empty", null);
 api.setData("missing", undefined);
@@ -218,10 +239,16 @@ const useLeagueCreate = leagues.create<LeagueRequest, LeagueResponse, League>(
 const useLeagueUpdate = leagues.update<LeagueRequest, LeagueResponse, League>(
   normalizeLeagueResponse,
 );
-// With no request type specified, the wire and output types are inferred.
+// With no request type specified, Req defaults to void.
 const inferredCreate = leagues.create(normalizeLeagueResponse);
 const inferredUpdate = leagues.update(normalizeLeagueResponse);
 const useLeagueDelete = leagues.delete(normalizeLeagueResponse);
+inferredCreate(params)[0]();
+inferredUpdate(1, params)[0]();
+// @ts-expect-error inferred create defaults Req to void
+inferredCreate(params)[0]({ name: "x" });
+// @ts-expect-error inferred update defaults Req to void
+inferredUpdate(1, params)[0]({ name: "x" });
 type SuccessData<T extends (...args: never[]) => unknown> =
   Extract<Awaited<ReturnType<T>>, { ok: true }> extends { data: infer Data }
     ? Data
@@ -308,6 +335,8 @@ transformedMutation({ leagueId: 1 });
 transformedMutation({ id: 1 })[0]({ name: 123 });
 const plainQuery = api.createQuery("leagues", executeLeague)();
 const plainMutation = api.createMutation("leagues", executeLeagueMutation);
+// @ts-expect-error low-level mutations do not accept search parameters
+plainMutation(undefined, new URLSearchParams({ page: "1" }));
 type PlainQueryOutput = Expect<
   Equal<typeof plainQuery.data, LeagueResponse | undefined>
 >;

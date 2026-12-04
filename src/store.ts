@@ -7,14 +7,16 @@ interface ApiStoreState {
   fetching: Record<string, boolean>;
   fresh: Record<string, boolean>;
   revision: Record<string, number>;
+  version: number;
 }
 
-const initialNamespace = {
+const initialNamespace: ApiStoreState = {
   data: {},
   errors: {},
   fetching: {},
   fresh: {},
   revision: {},
+  version: 0,
 };
 
 type RootState = {
@@ -161,6 +163,10 @@ export function executeQuery(
   return promise;
 }
 
+export function getQueryData(ns: string, id: string): unknown {
+  return store.getState().namespaces[ns]?.data[id];
+}
+
 export function setQueryData(
   ns: string,
   id: string,
@@ -243,7 +249,7 @@ export function invalidateQueries(ns: string) {
       [ns]: {
         ...initialNamespace,
         data: state.namespaces[ns]?.data ?? {},
-        revision: nextRevisions(state.namespaces[ns]),
+        version: (state.namespaces[ns]?.version ?? 0) + 1,
       },
     },
   }));
@@ -257,20 +263,10 @@ export function resetQueries(ns: string) {
       ...state.namespaces,
       [ns]: {
         ...initialNamespace,
-        revision: nextRevisions(state.namespaces[ns]),
+        version: (state.namespaces[ns]?.version ?? 0) + 1,
       },
     },
   }));
-}
-
-function nextRevisions(namespace: ApiStoreState | undefined) {
-  const keys = new Set([
-    ...Object.keys(namespace?.fetching ?? {}),
-    ...Object.keys(namespace?.revision ?? {}),
-  ]);
-  return Object.fromEntries(
-    [...keys].map((id) => [id, (namespace?.revision[id] ?? 0) + 1]),
-  );
 }
 
 export function useApiStore<T>(
